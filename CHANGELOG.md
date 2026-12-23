@@ -5,6 +5,181 @@ Versioning: [Semantic Versioning](https://semver.org/)
 
 ---
 
+## [3.8.5] -- 2026-12-23
+
+### Fixed
+
+- **Warnings and errors closed after 5 seconds** -- too short to write down the service desk number. They now stay
+  until closed. Success and information messages still close by themselves. A repeated message replaces the earlier
+  one, and at most four are shown.
+- **Refusal messages name the account** -- they can now still be on screen when another user is selected.
+- **Pages opened partway down** -- a page kept the scroll position of the one before it. Each now opens at the top.
+
+---
+
+## [3.8.4] -- 2026-12-23
+
+### Fixed
+
+- **Greyed-out buttons with no explanation** -- Enable, Unlock, Create User and the password step on Disable User now
+  say "Complete Reason for Change above to enable this button" when no reason is selected.
+- **Service desk contact missing from some refusals** -- a refused expiry, unlock or password reset now shows it,
+  as disable and enable already did.
+- **Expiry date looked saved when it was not** -- the page said "Account will expire on" as soon as a date was picked,
+  and still said it after a refusal. It now says the date is not saved yet, and clears it once it is.
+
+---
+
+## [3.8.3] -- 2026-12-23
+
+### Fixed
+
+- **"Account Status Unavailable: Could not compare ..."** -- the bad-password time arrives from AD as a number and
+  was compared with a date. Earlier versions skipped the failed line; 3.8.2 stops on any script error, so the whole
+  status failed. It now reads `LastBadPasswordAttempt`, which is a date, so Last Bad Attempt is shown as well.
+- **Enable button missing when account status could not be read** -- a user could be disabled but not enabled again.
+  Both pages now fall back to the enabled state from the search result.
+- **Test directory** -- the stand-in AD module returned no bad-password time, which hid this. It now returns a number.
+
+---
+
+## [3.8.2] -- 2026-12-23
+
+### Fixed
+
+- **"PowerShell exited with code -4058"** -- on a computer without PowerShell 7, every AD operation failed.
+  UCTool is meant to use Windows PowerShell 5.1 instead, but the "not found" report from the first attempt
+  ended the operation before the second could answer.
+- **Windows PowerShell could hang** -- it waits for its input to close, so the input is no longer opened.
+- **Permission errors could be missed in Windows PowerShell** -- it wraps error text at the console width,
+  sometimes in the middle of a word. Errors are now sent as plain text.
+- **Practice domain used for real accounts** -- Auto-Detect in mock mode saved `corp.local`, and it stayed after
+  switching to production, so new users would have had `@corp.local` addresses. Mock mode no longer saves it,
+  switching to production clears it, and Auto-Detect replaces it.
+
+---
+
+## [3.8.1] -- 2026-12-22
+
+### Fixed
+
+- **Build stopped at the tests on Windows** -- 8 of 35 failed. All came from one cause: Windows can open an
+  audit log for writing when a write would fail, so the "no audit, no change" check passed when it should not.
+  The same gap would have let one AD change through on a full disk.
+- **Audit write check** -- now writes and flushes a small file before every AD change.
+- **Audit entries are no longer lost when a write fails** -- they are kept and written, in order, once the log
+  can be written again. Changes are allowed again without restarting UCTool.
+- **Accented names could be garbled** -- PowerShell sent text in the console code page. It now sends UTF-8.
+
+---
+
+## [3.8.0] -- 2026-12-22
+
+Trust and deployability release (roadmap F6 to F10). Built for lab testing. Not yet approved for
+production: see ROADMAP.md section 6.
+
+### Added
+
+- **Audit integrity (F6)** -- every entry carries the hash of the one before it and is signed with a
+  random key that Windows protects (DPAPI, machine scope). Edited, removed, reordered or added entries
+  are found. The first new entry also seals everything written by earlier versions. New Verify button.
+- **Audit forwarding (F6)** -- each entry is copied to a `UCTool` Windows event log and, if policy sets
+  one, to an append-only central share. Entries wait and retry if a destination is down.
+- **Central audit view** -- reviewers can choose All operators on the Audit Log page and see every
+  operator's activity and after-hours changes.
+- **Signed releases (F7)** -- `build.ps1 -Release -CertThumbprint` signs with a certificate from the
+  internal CA and stops unless type checks, tests, the dependency gate and signatures all pass.
+- **SBOM and dependency gate (F7)** -- CycloneDX SBOM with every build; high or critical advisories
+  need an approved, dated exception in `security/audit-exceptions.json`. Lockfile committed.
+- **Central policy (F9)** -- 14 Group Policy settings with ADMX/ADML: force production mode, session
+  timeout, service desk contact, business hours, required ticket and format, extra protected groups,
+  audit share, and a switch to turn off each function. Enforced in the main process.
+- **Deployment package (F10)** -- `dist\deploy` with install, uninstall and detection scripts for
+  Intune and SCCM, the ADMX files, the SBOM and checksums. See `deploy/DEPLOYMENT.md`.
+- **PowerShell script tests** -- `npm run test:ps` runs every generated AD script in a real
+  PowerShell 7 against a stand-in directory.
+
+### Changed
+
+- **Electron 31 to 45**, electron-builder 24 to 26, electron-vite 2 to 6. Electron 31 stopped getting
+  security fixes in early 2025. Building now needs **Node.js 22.12 or later**.
+- **Hardening (F8)** -- renderer sandbox on; Electron fuses set; ASAR integrity checked at start; calls
+  accepted only from the app's own page; web permissions refused; developer tools off when installed.
+- No change is made to AD if the audit log cannot be written.
+- One copy of UCTool per user. A second start shows the first window.
+- Silent installs no longer install RSAT, because Intune or SCCM deploys it.
+
+### Fixed
+
+- **Phone number was never saved on Create User** -- the field is mandatory in the form, but the value
+  was not sent to AD.
+- **Groups that could not be added were ignored** -- Create User reported plain success. It now names
+  the groups, on screen and in the audit log.
+- **Permission errors could be missed** -- PowerShell 7 colours and wraps error text, which could split
+  the phrases the app looks for before showing the service desk contact.
+- **The app still contacted a Google server** -- v3.7.0 said this was fixed, and it was not. The app
+  window can no longer resolve or connect to any host.
+- **PowerShell telemetry** -- PowerShell 7 contacted Microsoft each time the app started it. Turned off
+  for the processes UCTool starts.
+- **An environment variable could load another page into the app** -- the development server setting was
+  honoured in installed copies. It is now ignored there.
+- `build.bat` could not fall back to Windows PowerShell.
+
+---
+
+## [3.7.0] -- 2026-12-22
+
+Visibility and guardrails release (roadmap F1 to F5, F15, F19). Built for lab testing.
+Not yet approved for production: see ROADMAP.md section 6.
+
+### Added
+
+- **Audit Log page (F1)** -- filter by date, action, result, mode and text; flags entries with an
+  invalid signature; CSV export. Viewing and exporting are themselves audited.
+- **Dashboard figures from the audit log (F2)** -- resets and users created today, failed or denied
+  in 24 hours, after-hours changes in 7 days, recent activity. Mock and live are never mixed.
+- **Reports page (F3)** -- locked out, accounts expiring, passwords expiring, disabled, stale.
+  Read-only, capped at 500 rows, CSV export.
+- **Reason and ticket on every change (F4)** -- a reason is mandatory; a ticket is optional except
+  for "Other". Enforced in the main process and stored in the audit entry.
+- **Password hygiene (F5)** -- Copy button that clears the clipboard after 30 seconds, revealed
+  passwords mask themselves after 60 seconds, passwords redacted from logs and error messages.
+- **Protected-account guard (F15)** -- refuses changes to administrative accounts, the operator's own
+  account and the service account. Also refuses assigning administrative groups to a new user.
+  Fails closed when protection cannot be checked.
+- **After-hours digest (F19)** -- tab on the Audit Log page. Business hours are set in Settings.
+- **Automated tests** -- `npm test` (23 tests) and `npm run typecheck`. No AD or Windows needed.
+
+### Fixed
+
+- **Session lock never appeared (since 3.5.0)** -- the renderer listened on `window.electron`, which
+  the preload never exposed, so the 15-minute lock had no effect. It now works, also locks when Windows
+  locks or sleeps, and is enforced in the main process: a locked session refuses every operation.
+- **Passwords were on the PowerShell command line** -- the new password and the service account
+  password were part of the script text, so they could be captured by process-creation auditing (4688)
+  and script-block logging (4104). New passwords now travel in the child process environment, and the
+  service credential is decrypted inside PowerShell.
+- **Create User ignored the service account** -- it ran as the signed-in Windows user. It now uses the
+  service account when one is configured, as does "must change at next logon".
+- **Accounts expired on the morning of the last day** -- the date was sent as midnight UTC, which is
+  10:30 am in Adelaide. Accounts now stay active until the end of the selected day.
+- **Templates failed on the second launch of a fresh install (3.6.5 to 3.6.7)** -- a stray comma wrote
+  an empty entry to templates.json. Affected files are repaired automatically.
+- **A credential that could not be decrypted was ignored** -- operations silently ran as the signed-in
+  user. They now stop with a message to re-enter the credential.
+- **External connections** -- removed a leftover Google Fonts import and turned off spell-check.
+  (The dictionary download itself continued until 3.8.0.)
+- 32 TypeScript errors that the build did not report.
+
+### Changed
+
+- Enable, disable and expiry now have their own audit actions (`ACCOUNT_ENABLE`, `ACCOUNT_DISABLE`,
+  `EXPIRY_SET`). Older entries are shown under the new names and still verify.
+- Setting changes, credential save and clear, session lock and resume are now audited.
+- Settings is now page UCT/08.
+
+---
+
 ## [3.6.7] -- 2026-05-30
 
 ### Fixed
